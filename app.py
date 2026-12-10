@@ -1,6 +1,18 @@
 from __future__ import annotations
-import queue, threading, traceback
+import os, sys, queue, threading, traceback
 from pathlib import Path
+
+# PyInstaller --windowed may leave stdout/stderr as None on Windows.
+# Some third-party libraries write to these streams while downloading/loading models.
+_LOG_DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "FaceSwapLocal" / "logs"
+_LOG_DIR.mkdir(parents=True, exist_ok=True)
+_LOG_FILE_PATH = _LOG_DIR / "faceswap.log"
+_LOG_STREAM = _LOG_FILE_PATH.open("a", encoding="utf-8", buffering=1)
+if sys.stdout is None:
+    sys.stdout = _LOG_STREAM
+if sys.stderr is None:
+    sys.stderr = _LOG_STREAM
+
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from engine import FaceSwapEngine, ProcessingCancelled
@@ -182,7 +194,16 @@ class FaceSwapApp:
         def cb(value, message): self.events.put(("progress", value, message))
         try: self.events.put(("success", fn(source, target, output, cancel, cb)))
         except ProcessingCancelled: self.events.put(("cancelled",))
-        except Exception as exc: self.events.put(("error", str(exc), traceback.format_exc()))
+        except Exception as exc:
+            details = traceback.format_exc()
+            try:
+                with _LOG_FILE_PATH.open("a", encoding="utf-8") as log:
+                    log.write("\n--- ERRO DE PROCESSAMENTO ---\n")
+                    log.write(details)
+                    log.write("\n")
+            except Exception:
+                pass
+            self.events.put(("error", str(exc), str(_LOG_FILE_PATH)))
 
     def _poll(self):
         try:
@@ -198,7 +219,7 @@ class FaceSwapApp:
                 elif e[0] == "cancelled": self.status.set("Processamento cancelado."); self._finish()
                 elif e[0] == "error":
                     self.status.set("Erro no processamento."); self._finish()
-                    messagebox.showerror("Erro", e[1])
+                    messagebox.showerror("Erro", f"{e[1]}\n\nDetalhes registrados em:\n{e[2]}")
         except queue.Empty: pass
         if self.root.winfo_exists(): self.root.after(120, self._poll)
 
