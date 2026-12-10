@@ -106,7 +106,71 @@ class FaceSwapEngine:
         if face is None: raise ValueError("Nenhum rosto foi detectado na foto de origem. Escolha uma foto nítida.")
         return face
 
-    def swap_image(self, source, target, output, cancel, progress=None):
+    def _natural_blend(self, original, swapped, face, color_state=None):
+        """Harmonize swapped-face color and feather the boundary against the target."""
+        cv2, np = self._cv2, self._np
+        height, width = original.shape[:2]
+        bbox = np.asarray(face.bbox, dtype=np.float32).reshape(-1)
+        if bbox.size < 4:
+            return swapped, color_state
+
+        x1, y1, x2, y2 = [float(v) for v in bbox[:4]]
+        face_width = max(1.0, x2 - x1)
+        face_height = max(1.0, y2 - y1)
+        if face_width < 12 or face_height < 12:
+            return swapped, color_state
+
+        center = (int(round((x1 + x2) * 0.5)), int(round(y1 + face_height * 0.53)))
+        angle = 0.0
+        keypoints = getattr(face, "kps", None)
+        if keypoints is not None and len(keypoints) >= 2:
+            dx = float(keypoints[1][0] - keypoints[0][0])
+            dy = float(keypoints[1][1] - keypoints[0][1])
+            if abs(dx) + abs(dy) > 1.0:
+                angle = float(np.degrees(np.arctan2(dy, dx)))
+
+        axes = (max(2, int(face_width * 0.53)), max(2, int(face_height * 0.58)))
+        mask = np.zeros((height, width), dtype=np.uint8)
+        cv2.ellipse(mask, center, axes, angle, 0, 360, 255, -1, cv2.LINE_AA)
+
+        core_mask = np.zeros((height, width), dtype=np.uint8)
+        core_axes = (max(2, int(axes[0] * 0.72)), max(2, int(axes[1] * 0.72)))
+        cv2.ellipse(core_mask, center, core_axes, angle, 0, 360, 255, -1, cv2.LINE_AA)
+        valid = core_mask > 0
+        if int(valid.sum()) < 64:
+            return swapped, color_state
+
+        original_lab = cv2.cvtColor(original, cv2.COLOR_BGR2LAB).astype(np.float32)
+        swapped_lab = cv2.cvtColor(swapped, cv2.COLOR_BGR2LAB).astype(np.float32)
+        source_pixels = swapped_lab[valid]
+        target_pixels = original_lab[valid]
+        current_stats = np.concatenate((
+            source_pixels.mean(axis=0), source_pixels.std(axis=0),
+            target_pixels.mean(axis=0), target_pixels.std(axis=0)
+        )).astype(np.float32)
+
+        # Temporal smoothing helps avoid color/brightness flicker in videos.
+        smooth_stats = current_stats if color_state is None else (
+            0.82 * color_state + 0.18 * current_stats
+        ).astype(np.float32)
+
+        source_mean = smooth_stats[0:3]
+        source_std = np.maximum(smooth_stats[3:6], 2.0)
+        target_mean = smooth_stats[6:9]
+        target_std = np.maximum(smooth_stats[9:12], 2.0)
+        scale = np.clip(target_std / source_std, 0.65, 1.55)
+        harmonized_lab = (swapped_lab - source_mean) * scale + target_mean
+        harmonized_lab = (0.38 * swapped_lab) + (0.62 * harmonized_lab)
+        harmonized_lab = np.clip(harmonized_lab, 0, 255).astype(np.uint8)
+        harmonized = cv2.cvtColor(harmonized_lab, cv2.COLOR_LAB2BGR)
+
+        feather_sigma = max(2.0, min(face_width, face_height) * 0.075)
+        soft_mask = cv2.GaussianBlur(mask, (0, 0), sigmaX=feather_sigma, sigmaY=feather_sigma)
+        alpha = (soft_mask.astype(np.float32) / 255.0)[..., None]
+        blended = original.astype(np.float32) * (1.0 - alpha) + harmonized.astype(np.float32) * alpha
+        return np.clip(blended, 0, 255).astype(np.uint8), smooth_stats
+
+    def swap_image(self, source, target, output, cancel, progress=None, natural_blend=True):
         self._load_models(cancel, progress); self._check(cancel)
         self._notify(progress, 40, "Lendo as imagens...")
         source_face = self._source_face(source)
@@ -115,6 +179,9 @@ class FaceSwapEngine:
         if face is None: raise ValueError("Nenhum rosto foi detectado na imagem de destino.")
         self._check(cancel); self._notify(progress, 72, "Aplicando a troca de rosto...")
         result = self._swapper.get(image, face, source_face, paste_back=True)
+        if natural_blend:
+            self._notify(progress, 84, "Harmonizando cor, iluminação e contorno do rosto...")
+            result, _ = self._natural_blend(image, result, face)
         self._check(cancel)
         output = Path(output); output.parent.mkdir(parents=True, exist_ok=True)
         ok, encoded = self._cv2.imencode(".jpg", result, [int(self._cv2.IMWRITE_JPEG_QUALITY), 95])
@@ -138,7 +205,7 @@ class FaceSwapEngine:
         err = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
         if proc.returncode: raise RuntimeError(f"Falha ao exportar MP4: {err[-1600:]}")
 
-    def swap_video(self, source, target, output, cancel, progress=None):
+    def swap_video(self, source, target, output, cancel, progress=None, natural_blend=True):
         self._load_models(cancel, progress); self._check(cancel)
         source_face = self._source_face(source)
         cv2 = self._cv2
@@ -157,14 +224,21 @@ class FaceSwapEngine:
         if not writer.isOpened():
             cap.release(); silent.unlink(missing_ok=True); raise RuntimeError("Não foi possível iniciar a gravação MP4.")
         count = 0
+        color_state = None
         try:
             try:
                 while True:
                     self._check(cancel)
                     ok, frame = cap.read()
                     if not ok: break
+                    original_frame = frame
                     face = self._largest(self._face_app.get(frame))
-                    if face is not None: frame = self._swapper.get(frame, face, source_face, paste_back=True)
+                    if face is not None:
+                        frame = self._swapper.get(frame, face, source_face, paste_back=True)
+                        if natural_blend:
+                            frame, color_state = self._natural_blend(original_frame, frame, face, color_state)
+                    else:
+                        color_state = None
                     writer.write(frame); count += 1
                     if total: self._notify(progress, 34 + int(58 * min(1., count/total)), f"Processando vídeo: {count:,}/{total:,} quadros")
                     elif count % 10 == 0: self._notify(progress, 55, f"Processando vídeo: {count:,} quadros")
