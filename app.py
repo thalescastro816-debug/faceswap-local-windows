@@ -12,8 +12,8 @@ class FaceSwapApp:
     def __init__(self, root):
         self.root = root
         root.title("FaceSwap Local")
-        root.geometry("790x680")
-        root.minsize(710, 620)
+        root.geometry("820x720")
+        root.minsize(700, 650)
         root.configure(bg="#10131A")
         self.engine = FaceSwapEngine()
         self.events = queue.Queue()
@@ -47,40 +47,63 @@ class FaceSwapApp:
         s.configure("Horizontal.TProgressbar", troughcolor="#273142", background="#5878F7")
 
     def _ui(self):
-        outer = ttk.Frame(self.root, padding=26)
+        outer = ttk.Frame(self.root, padding=20)
         outer.pack(fill="both", expand=True)
+
         ttk.Label(outer, text="FACE SWAP", style="Title.TLabel").pack(anchor="w")
         ttk.Label(outer, text="Troca de rosto local • Imagem e vídeo • JPG / MP4",
-                  style="Sub.TLabel").pack(anchor="w", pady=(3, 18))
+                  style="Sub.TLabel").pack(anchor="w", pady=(3, 10))
+
         self.tabs = ttk.Notebook(outer)
         self.tabs.pack(fill="x")
         for mode, title in (("image", "Imagem → Imagem"), ("video", "Imagem → Vídeo")):
-            frame = ttk.Frame(self.tabs, style="Card.TFrame", padding=18)
+            frame = ttk.Frame(self.tabs, style="Card.TFrame", padding=16)
             self.tabs.add(frame, text=title)
             self.forms[mode] = self._form(frame, mode)
         self.tabs.bind("<<NotebookTabChanged>>", self._tab_changed)
-        box = ttk.Frame(outer, style="Card.TFrame", padding=18)
-        box.pack(fill="x", pady=(16, 0))
+
+        box = ttk.Frame(outer, style="Card.TFrame", padding=12)
+        box.pack(fill="x", pady=(12, 0))
         ttk.Label(box, text="ARQUIVO DE SAÍDA", style="CardTitle.TLabel").pack(anchor="w")
-        self.output_entry = ttk.Entry(box, textvariable=self.forms["image"]["output"])
-        self.output_entry.pack(fill="x", pady=(10, 8))
-        self.output_button = ttk.Button(box, text="Escolher destino…", style="Secondary.TButton", command=self._browse_output)
-        self.output_button.pack(anchor="e")
+        output_row = ttk.Frame(box, style="Card.TFrame")
+        output_row.pack(fill="x", pady=(8, 0))
+        self.output_entry = ttk.Entry(output_row, textvariable=self.forms["image"]["output"])
+        self.output_entry.pack(side="left", fill="x", expand=True)
+        self.output_button = ttk.Button(output_row, text="Escolher destino…", style="Secondary.TButton",
+                                         command=self._browse_output)
+        self.output_button.pack(side="left", padx=(8, 0))
+
+        # The progress area is deliberately above the action buttons so it remains
+        # visible on smaller displays and at Windows high-DPI scaling.
+        prog = ttk.Frame(outer, style="Card.TFrame", padding=14)
+        prog.pack(fill="x", pady=(12, 0))
+        prog_header = ttk.Frame(prog, style="Card.TFrame")
+        prog_header.pack(fill="x")
+        ttk.Label(prog_header, text="PROGRESSO", style="CardTitle.TLabel").pack(side="left")
+        self.progress_percent = tk.StringVar(value="0%")
+        ttk.Label(prog_header, textvariable=self.progress_percent,
+                  style="Muted.TLabel").pack(side="right")
+        self.progress_bar = ttk.Progressbar(prog, variable=self.progress, maximum=100,
+                                             mode="determinate", length=500)
+        self.progress_bar.pack(fill="x", pady=(9, 7))
+        ttk.Label(prog, textvariable=self.status, style="Muted.TLabel",
+                  wraplength=690).pack(anchor="w")
+
         controls = ttk.Frame(outer)
-        controls.pack(fill="x", pady=(18, 0))
-        self.start_button = ttk.Button(controls, text="PROCESSAR", style="Primary.TButton", command=self._start)
+        controls.pack(fill="x", pady=(12, 0))
+        self.start_button = ttk.Button(controls, text="PROCESSAR", style="Primary.TButton",
+                                       command=self._start)
         self.start_button.pack(side="left")
-        self.new_button = ttk.Button(controls, text="NOVO TRABALHO", style="Secondary.TButton", command=self._new)
+        self.new_button = ttk.Button(controls, text="NOVO TRABALHO", style="Secondary.TButton",
+                                     command=self._new)
         self.new_button.pack(side="left", padx=9)
-        self.cancel_button = ttk.Button(controls, text="CANCELAR", style="Danger.TButton", command=self._cancel, state="disabled")
+        self.cancel_button = ttk.Button(controls, text="CANCELAR", style="Danger.TButton",
+                                        command=self._cancel, state="disabled")
         self.cancel_button.pack(side="right")
-        prog = ttk.Frame(outer, style="Card.TFrame", padding=18)
-        prog.pack(fill="x", pady=(16, 0))
-        ttk.Label(prog, text="PROGRESSO", style="CardTitle.TLabel").pack(anchor="w")
-        ttk.Progressbar(prog, variable=self.progress, maximum=100).pack(fill="x", pady=12)
-        ttk.Label(prog, textvariable=self.status, style="Muted.TLabel", wraplength=690).pack(anchor="w")
-        ttk.Label(outer, text="Use somente imagens e vídeos que você tenha autorização para editar. O processamento ocorre neste computador.",
-                  style="Sub.TLabel", wraplength=700).pack(anchor="w", pady=(16, 0))
+
+        ttk.Label(outer,
+                  text="Use somente imagens e vídeos que você tenha autorização para editar. O processamento ocorre neste computador.",
+                  style="Sub.TLabel", wraplength=700).pack(anchor="w", pady=(10, 0))
 
     def _form(self, parent, mode):
         state = {k: tk.StringVar() for k in ("source", "target", "output")}
@@ -148,7 +171,7 @@ class FaceSwapApp:
             messagebox.showwarning("Destino inválido", "A saída não pode substituir os arquivos originais."); return
         if Path(output).exists() and not messagebox.askyesno("Substituir arquivo?", f"{output}\n\nDeseja substituir?"): return
         self.cancel_event = threading.Event()
-        self.progress.set(0); self.status.set("Iniciando processamento…")
+        self.progress.set(0); self.progress_percent.set("0%"); self.status.set("Iniciando processamento…")
         self.start_button.configure(state="disabled"); self.new_button.configure(state="disabled")
         self.cancel_button.configure(state="normal"); self.output_button.configure(state="disabled")
         fn = self.engine.swap_video if video else self.engine.swap_image
@@ -165,9 +188,9 @@ class FaceSwapApp:
         try:
             while True:
                 e = self.events.get_nowait()
-                if e[0] == "progress": self.progress.set(e[1]); self.status.set(e[2])
+                if e[0] == "progress":\n                    self.progress.set(e[1]); self.progress_percent.set(f"{int(e[1])}%"); self.status.set(e[2])
                 elif e[0] == "success":
-                    self.progress.set(100); self.status.set("Concluído: " + e[1]); self._finish()
+                    self.progress.set(100); self.progress_percent.set("100%"); self.status.set("Concluído: " + e[1]); self._finish()
                     messagebox.showinfo("Concluído", "Arquivo salvo:\n" + e[1])
                 elif e[0] == "cancelled": self.status.set("Processamento cancelado."); self._finish()
                 elif e[0] == "error":
@@ -190,7 +213,7 @@ class FaceSwapApp:
         if self.worker and self.worker.is_alive():
             messagebox.showwarning("Em andamento", "Cancele ou aguarde o processamento."); return
         for v in self.forms[self._mode()].values(): v.set("")
-        self.progress.set(0); self.status.set("Campos limpos. Pronto para novo trabalho.")
+        self.progress.set(0); self.progress_percent.set("0%"); self.status.set("Campos limpos. Pronto para novo trabalho.")
 
     def _close(self):
         if self.worker and self.worker.is_alive():
