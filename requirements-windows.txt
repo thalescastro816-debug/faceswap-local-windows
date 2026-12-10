@@ -1,0 +1,7 @@
+numpy==1.26.4
+opencv-python==4.10.0.84
+insightface==0.7.3
+onnxruntime==1.19.2
+imageio-ffmpeg==0.5.1
+Pillow==10.4.0
+pyinstaller==6.11.1
