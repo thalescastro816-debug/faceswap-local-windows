@@ -188,7 +188,10 @@ class FaceSwapApp:
         try:
             while True:
                 e = self.events.get_nowait()
-                if e[0] == "progress":\n                    self.progress.set(e[1]); self.progress_percent.set(f"{int(e[1])}%"); self.status.set(e[2])
+                if e[0] == "progress":
+                    self.progress.set(e[1])
+                    self.progress_percent.set(f"{int(e[1])}%")
+                    self.status.set(e[2])
                 elif e[0] == "success":
                     self.progress.set(100); self.progress_percent.set("100%"); self.status.set("Concluído: " + e[1]); self._finish()
                     messagebox.showinfo("Concluído", "Arquivo salvo:\n" + e[1])
