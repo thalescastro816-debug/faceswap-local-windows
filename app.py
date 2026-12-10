@@ -34,6 +34,7 @@ class FaceSwapApp:
         self.forms = {}
         self.progress = tk.DoubleVar(value=0)
         self.status = tk.StringVar(value="Pronto para iniciar um novo trabalho.")
+        self.natural_blend = tk.BooleanVar(value=True)
         self._styles()
         self._ui()
         root.after(120, self._poll)
@@ -84,6 +85,12 @@ class FaceSwapApp:
         self.output_button = ttk.Button(output_row, text="Escolher destino…", style="Secondary.TButton",
                                          command=self._browse_output)
         self.output_button.pack(side="left", padx=(8, 0))
+        self.natural_blend_check = ttk.Checkbutton(
+            box,
+            text="Integração natural: harmonizar cor/iluminação e suavizar o contorno",
+            variable=self.natural_blend
+        )
+        self.natural_blend_check.pack(anchor="w", pady=(9, 0))
 
         # The progress area is deliberately above the action buttons so it remains
         # visible on smaller displays and at Windows high-DPI scaling.
@@ -187,12 +194,16 @@ class FaceSwapApp:
         self.start_button.configure(state="disabled"); self.new_button.configure(state="disabled")
         self.cancel_button.configure(state="normal"); self.output_button.configure(state="disabled")
         fn = self.engine.swap_video if video else self.engine.swap_image
-        self.worker = threading.Thread(target=self._work, args=(fn, source, target, output, self.cancel_event), daemon=True)
+        self.worker = threading.Thread(
+            target=self._work,
+            args=(fn, source, target, output, self.cancel_event, self.natural_blend.get()),
+            daemon=True
+        )
         self.worker.start()
 
-    def _work(self, fn, source, target, output, cancel):
+    def _work(self, fn, source, target, output, cancel, natural_blend):
         def cb(value, message): self.events.put(("progress", value, message))
-        try: self.events.put(("success", fn(source, target, output, cancel, cb)))
+        try: self.events.put(("success", fn(source, target, output, cancel, cb, natural_blend)))
         except ProcessingCancelled: self.events.put(("cancelled",))
         except Exception as exc:
             details = traceback.format_exc()
