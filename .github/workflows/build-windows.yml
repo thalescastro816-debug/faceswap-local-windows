@@ -1,5 +1,9 @@
 name: Build FaceSwapLocal for Windows
 
+concurrency:
+  group: faceswaplocal-windows-build
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main]
