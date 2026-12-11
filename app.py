@@ -79,7 +79,7 @@ class FaceSwapApp:
 
         engines = ttk.Frame(outer, style="Card.TFrame", padding=12)
         engines.pack(fill="x", pady=(10, 0))
-        ttk.Label(engines, text="MOTORES COMPLEMENTARES", style="CardTitle.TLabel").pack(anchor="w")
+        ttk.Label(engines, text="MOTOR COMPLEMENTAR", style="CardTitle.TLabel").pack(anchor="w")
         ttk.Label(engines, text="Motor avançado de troca facial. Compatível com execução por CPU, mas a velocidade depende da resolução, duração e modelos utilizados.", style="Muted.TLabel", wraplength=700).pack(anchor="w", pady=(4, 8))
         facefusion_row = ttk.Frame(engines, style="Card.TFrame")
         facefusion_row.pack(fill="x")
@@ -137,7 +137,7 @@ class FaceSwapApp:
                   style="Sub.TLabel", wraplength=700).pack(anchor="w", pady=(10, 0))
 
     def _configure_backend(self, engine):
-        title = "FaceFusion" if engine == "facefusion" else "VisoMaster"
+        title = "FaceFusion"
         path = filedialog.askdirectory(title=f"Selecione a pasta do {title}")
         if path:
             self.backends.set_path(engine, path)
