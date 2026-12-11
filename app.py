@@ -16,6 +16,7 @@ if sys.stderr is None:
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from engine import FaceSwapEngine, ProcessingCancelled
+from backend_manager import BackendManager
 
 IMAGE_TYPES = [("Imagens", "*.jpg *.jpeg *.png *.webp *.bmp"), ("Todos", "*.*")]
 VIDEO_TYPES = [("Vídeos", "*.mp4 *.mov *.mkv *.avi *.m4v *.webm"), ("Todos", "*.*")]
@@ -28,6 +29,7 @@ class FaceSwapApp:
         root.minsize(700, 650)
         root.configure(bg="#10131A")
         self.engine = FaceSwapEngine()
+        self.backends = BackendManager()
         self.events = queue.Queue()
         self.cancel_event = threading.Event()
         self.worker = None
@@ -74,6 +76,17 @@ class FaceSwapApp:
             self.tabs.add(frame, text=title)
             self.forms[mode] = self._form(frame, mode)
         self.tabs.bind("<<NotebookTabChanged>>", self._tab_changed)
+
+        engines = ttk.Frame(outer, style="Card.TFrame", padding=12)
+        engines.pack(fill="x", pady=(10, 0))
+        ttk.Label(engines, text="MOTORES COMPLEMENTARES", style="CardTitle.TLabel").pack(anchor="w")
+        ttk.Label(engines, text="FaceFusion funciona em CPU, com processamento mais lento. VisoMaster requer NVIDIA/CUDA e fica indisponível neste notebook Intel UHD.", style="Muted.TLabel", wraplength=700).pack(anchor="w", pady=(4, 8))
+        engine_row = ttk.Frame(engines, style="Card.TFrame")
+        engine_row.pack(fill="x")
+        ttk.Button(engine_row, text="Configurar FaceFusion…", style="Secondary.TButton", command=lambda: self._configure_backend("facefusion")).pack(side="left")
+        ttk.Button(engine_row, text="Abrir FaceFusion", style="Primary.TButton", command=self._launch_facefusion).pack(side="left", padx=(7, 0))
+        ttk.Button(engine_row, text="Configurar VisoMaster…", style="Secondary.TButton", command=lambda: self._configure_backend("visomaster")).pack(side="left", padx=(14, 0))
+        ttk.Button(engine_row, text="Abrir VisoMaster", style="Secondary.TButton", command=self._launch_visomaster).pack(side="left", padx=(7, 0))
 
         box = ttk.Frame(outer, style="Card.TFrame", padding=12)
         box.pack(fill="x", pady=(12, 0))
@@ -123,6 +136,27 @@ class FaceSwapApp:
         ttk.Label(outer,
                   text="Use somente imagens e vídeos que você tenha autorização para editar. O processamento ocorre neste computador.",
                   style="Sub.TLabel", wraplength=700).pack(anchor="w", pady=(10, 0))
+
+    def _configure_backend(self, engine):
+        title = "FaceFusion" if engine == "facefusion" else "VisoMaster"
+        path = filedialog.askdirectory(title=f"Selecione a pasta do {title}")
+        if path:
+            self.backends.set_path(engine, path)
+            messagebox.showinfo(title, f"Pasta configurada:\\n{path}")
+
+    def _launch_facefusion(self):
+        try:
+            self.backends.launch_facefusion()
+            self.status.set("FaceFusion iniciado em processo separado (CPU).")
+        except Exception as exc:
+            messagebox.showerror("FaceFusion", str(exc))
+
+    def _launch_visomaster(self):
+        try:
+            self.backends.launch_visomaster()
+            self.status.set("VisoMaster iniciado em processo separado.")
+        except Exception as exc:
+            messagebox.showwarning("VisoMaster indisponível", str(exc))
 
     def _form(self, parent, mode):
         state = {k: tk.StringVar() for k in ("source", "target", "output")}
