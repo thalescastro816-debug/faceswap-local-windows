@@ -1,62 +1,42 @@
 name: Build FaceSwapLocal for Windows
-
 concurrency:
   group: faceswaplocal-windows-build
   cancel-in-progress: true
-
 on:
   push:
     branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-      - name: Set up Python 3.10 x64
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: '3.10'
           architecture: x64
-      - name: Install build prerequisites
-        shell: pwsh
+      - name: Install prerequisites
         run: |
           python -m pip install --upgrade pip wheel
           python -m pip install 'Cython<3' 'numpy==1.26.4'
-      - name: Install application dependencies
-        shell: pwsh
+      - name: Install dependencies
         run: python -m pip install -r requirements-windows.txt
-      - name: Validate Python syntax
-        shell: pwsh
+      - name: Validate syntax
         run: python -m py_compile app.py engine.py backend_manager.py
-      - name: Build standalone Windows executable
-        shell: pwsh
-        run: |
-          python -m PyInstaller --clean --noconfirm --onefile --windowed --name FaceSwapLocal `
-            --collect-all insightface `
-            --collect-all onnxruntime `
-            --collect-all cv2 `
-            --collect-all imageio_ffmpeg `
-            --hidden-import onnxruntime.capi.onnxruntime_pybind11_state `
-            app.py
-          if (!(Test-Path 'dist/FaceSwapLocal.exe')) { throw 'PyInstaller did not create FaceSwapLocal.exe' }
-      - name: Assemble downloadable ZIP
+      - name: Build executable
+        run: python -m PyInstaller --clean --noconfirm --onefile --windowed --name FaceSwapLocal --collect-all insightface --collect-all onnxruntime --collect-all cv2 --collect-all imageio_ffmpeg --hidden-import onnxruntime.capi.onnxruntime_pybind11_state app.py
+      - name: Assemble ZIP
         shell: pwsh
         run: |
           Copy-Item README.md dist/README_INSTALACAO.md
           Copy-Item LICENSE dist/LICENSE
-          Copy-Item THIRD_PARTY_ENGINES.md dist/THIRD_PARTY_ENGINES.md
+          Copy-Item THIRD_PARTY_ENGINES.md dist/INTEGRACAO_FACEFUSION.md
           Copy-Item SETUP_FACEFUSION.bat dist/SETUP_FACEFUSION.bat
-          Copy-Item SETUP_VISOMASTER_NVIDIA.bat dist/SETUP_VISOMASTER_NVIDIA.bat
-          Compress-Archive -Path dist/FaceSwapLocal.exe,dist/README_INSTALACAO.md,dist/LICENSE,dist/THIRD_PARTY_ENGINES.md,dist/SETUP_FACEFUSION.bat,dist/SETUP_VISOMASTER_NVIDIA.bat -DestinationPath FaceSwapLocal-Windows.zip -Force
-      - name: Upload Windows executable
-        uses: actions/upload-artifact@v4
+          Compress-Archive -Path dist/FaceSwapLocal.exe,dist/README_INSTALACAO.md,dist/LICENSE,dist/INTEGRACAO_FACEFUSION.md,dist/SETUP_FACEFUSION.bat -DestinationPath FaceSwapLocal-Windows.zip -Force
+      - uses: actions/upload-artifact@v4
         with:
           name: FaceSwapLocal-Windows
           path: FaceSwapLocal-Windows.zip
