@@ -1,31 +1,25 @@
-# FaceSwap Local para Windows
+# FaceSwapLocal para Windows
 
-Aplicativo desktop baseado no projeto Face-swap-from-video e no fluxo InsightFace/Inswapper.
+## Integração FaceFusion
 
-## Recursos
-- Imagem para imagem: foto de origem + imagem de destino; exporta JPG.
-- Imagem para vídeo: processa quadros e exporta MP4; preserva o áudio quando possível.
-- Novo trabalho: limpa os campos do modo selecionado.
-- Cancelar: interrompe em pontos seguros durante download, processamento de quadros e junção do áudio.
-- Integração natural opcional: harmoniza cor e iluminação em LAB, aplica máscara oval com feather e suaviza a transição com a pele/ambiente. Em vídeo, as estatísticas são suavizadas entre quadros para reduzir cintilação.
+A interface inclui instalação, configuração e inicialização do FaceFusion em um ambiente Python isolado.
 
-## Compilação
-O GitHub Actions compila o executável no Windows. O arquivo FaceSwapLocal-Windows.zip será publicado como artefato da execução do workflow, acionado em push na branch main ou manualmente.
+1. Extraia todo o conteúdo do ZIP para uma pasta.
+2. Clique em **Instalar FaceFusion** dentro do FaceSwapLocal.
+3. O instalador utiliza Python 3.11 x64 e Git for Windows, clona o repositório oficial e instala as dependências em \`%LOCALAPPDATA%\FaceSwapLocal\engines\FaceFusion\.venv\`.
+4. Após a instalação, clique em **ABRIR FACEFUSION**. Na primeira inicialização, os modelos necessários podem ser baixados.
 
-## Primeira execução
-Na primeira execução, são baixados os modelos do InsightFace e o modelo Inswapper (aprox. 554 MB). É necessária internet e espaço livre em disco. Os modelos ficam em %LOCALAPPDATA%\FaceSwapLocal. Fotos e vídeos são processados localmente.
+É necessária internet para instalar e baixar modelos. Reserve vários GB livres. Neste notebook o motor será iniciado pelo provedor CPU: é compatível, mas pode ser lento, principalmente em vídeos longos ou de alta resolução.
 
-## Licenciamento
-O código-fonte possui a licença incluída em LICENSE. Os pesos pré-treinados, especialmente Inswapper, têm condições próprias distintas da licença do código. Consulte os termos do InsightFace e obtenha as permissões apropriadas antes de distribuir ou usar comercialmente os modelos. Use apenas imagens e vídeos que tenha autorização para editar.
+## FaceSwapLocal
 
+- Imagem para imagem: exporta JPG.
+- Imagem para vídeo: exporta MP4 e preserva o áudio quando possível.
+- Cancelamento em pontos seguros.
+- Integração natural opcional: harmonização de cor/iluminação, máscara com feather e suavização temporal.
 
-## Motores complementares (instalação separada)
+## Importante
 
-A interface oferece atalhos opcionais para os motores dos projetos enviados:
+O FaceFusion não está embutido dentro do EXE único: seu código, dependências e modelos são instalados uma vez em pasta própria para evitar conflitos e manter o pacote principal estável. O ZIP inclui o instalador e a integração da interface.
 
-- **FaceFusion:** instalação isolada via `SETUP_FACEFUSION.bat`, usando Python 3.11 e o provedor CPU. Depois, configure no aplicativo a pasta `%LOCALAPPDATA%\\FaceSwapLocal\\engines\\FaceFusion`. O FaceFusion abre em processo separado; suas dependências não são misturadas às do FaceSwapLocal.
-- **VisoMaster:** instalação separada via `SETUP_VISOMASTER_NVIDIA.bat`. O projeto enviado documenta CUDA/NVIDIA e assets adicionais. A inicialização é bloqueada quando `nvidia-smi` não está disponível. Em computadores Intel UHD sem GPU NVIDIA, este motor não é compatível.
-
-Consulte [THIRD_PARTY_ENGINES.md](THIRD_PARTY_ENGINES.md) para arquitetura, requisitos e licenças.
-
-**Limite de escopo:** FaceFusion e VisoMaster ampliam recursos de manipulação facial (máscaras, expressão e restauração, conforme os modelos disponíveis), mas não realizam automaticamente substituição integral de identidade corporal nem transferência completa de movimento de um vídeo de referência. O modo de processamento integrado continua sendo troca facial; não deve ser confundido com geração de personagem/vídeo completo.
+O FaceFusion é um projeto de terceiros com licença OpenRAIL-AS. Consulte a licença e os termos dos modelos antes de redistribuir ou usar comercialmente. Use somente mídia que você tenha autorização para editar.
