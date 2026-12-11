@@ -80,15 +80,12 @@ class FaceSwapApp:
         engines = ttk.Frame(outer, style="Card.TFrame", padding=12)
         engines.pack(fill="x", pady=(10, 0))
         ttk.Label(engines, text="MOTORES COMPLEMENTARES", style="CardTitle.TLabel").pack(anchor="w")
-        ttk.Label(engines, text="FaceFusion funciona em CPU, com processamento mais lento. VisoMaster requer NVIDIA/CUDA e fica indisponível neste notebook Intel UHD.", style="Muted.TLabel", wraplength=700).pack(anchor="w", pady=(4, 8))
+        ttk.Label(engines, text="Motor avançado de troca facial. Compatível com execução por CPU, mas a velocidade depende da resolução, duração e modelos utilizados.", style="Muted.TLabel", wraplength=700).pack(anchor="w", pady=(4, 8))
         facefusion_row = ttk.Frame(engines, style="Card.TFrame")
         facefusion_row.pack(fill="x")
-        ttk.Button(facefusion_row, text="Configurar FaceFusion…", style="Secondary.TButton", command=lambda: self._configure_backend("facefusion")).pack(side="left")
-        ttk.Button(facefusion_row, text="Abrir FaceFusion", style="Primary.TButton", command=self._launch_facefusion).pack(side="left", padx=(8, 0))
-        visomaster_row = ttk.Frame(engines, style="Card.TFrame")
-        visomaster_row.pack(fill="x", pady=(7, 0))
-        ttk.Button(visomaster_row, text="Configurar VisoMaster…", style="Secondary.TButton", command=lambda: self._configure_backend("visomaster")).pack(side="left")
-        ttk.Button(visomaster_row, text="Abrir VisoMaster", style="Secondary.TButton", command=self._launch_visomaster).pack(side="left", padx=(8, 0))
+        ttk.Button(facefusion_row, text="Instalar FaceFusion", style="Secondary.TButton", command=self._install_facefusion).pack(side="left")
+        ttk.Button(facefusion_row, text="Configurar pasta…", style="Secondary.TButton", command=lambda: self._configure_backend("facefusion")).pack(side="left", padx=(8, 0))
+        ttk.Button(facefusion_row, text="ABRIR FACEFUSION", style="Primary.TButton", command=self._launch_facefusion).pack(side="left", padx=(8, 0))
 
         box = ttk.Frame(outer, style="Card.TFrame", padding=12)
         box.pack(fill="x", pady=(12, 0))
@@ -153,12 +150,12 @@ class FaceSwapApp:
         except Exception as exc:
             messagebox.showerror("FaceFusion", str(exc))
 
-    def _launch_visomaster(self):
+    def _install_facefusion(self):
         try:
-            self.backends.launch_visomaster()
-            self.status.set("VisoMaster iniciado em processo separado.")
+            self.backends.run_facefusion_installer()
+            self.status.set("Instalador do FaceFusion aberto. Siga as etapas na janela.")
         except Exception as exc:
-            messagebox.showwarning("VisoMaster indisponível", str(exc))
+            messagebox.showerror("Instalar FaceFusion", str(exc))
 
     def _form(self, parent, mode):
         state = {k: tk.StringVar() for k in ("source", "target", "output")}
